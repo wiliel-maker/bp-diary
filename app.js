@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = "bp-diary-v1";
   const SEED_VERSION_KEY = "bp-diary-seed-version";
-  const SEED_VERSION = "2";
+  const SEED_VERSION = "3";
   const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
   const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 
@@ -586,10 +586,20 @@
       if (!incoming.length) return;
       const key = (r) => `${r.date}|${r.time}|${r.sys}|${r.dia}`;
       const known = new Set(state.readings.map(key));
+      const indexById = new Map(state.readings.map((r, i) => [r.id, i]));
       let changed = false;
       for (const r of incoming) {
-        if (!known.has(key(r))) {
+        if (indexById.has(r.id)) {
+          const i = indexById.get(r.id);
+          const cur = state.readings[i];
+          if (cur && key(cur) !== key(r)) {
+            state.readings[i] = r;
+            known.add(key(r));
+            changed = true;
+          }
+        } else if (!known.has(key(r))) {
           state.readings.push(r);
+          indexById.set(r.id, state.readings.length - 1);
           known.add(key(r));
           changed = true;
         }
