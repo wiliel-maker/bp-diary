@@ -2,6 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "bp-diary-v1";
+  const SEED_VERSION_KEY = "bp-diary-seed-version";
+  const SEED_VERSION = "2";
   const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
   const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 
@@ -16,6 +18,15 @@
 
   /* ---------- storage ---------- */
 
+  function rawTimeOf(raw) {
+    const rawTime = typeof raw.time === "string" ? raw.time : "";
+    if (/^\d{2}:\d{2}$/.test(rawTime)) return rawTime;
+    const dtMatch = typeof raw.dateTime === "string" ? raw.dateTime.match(/T(\d{2}:\d{2})/) : null;
+    if (dtMatch) return dtMatch[1];
+    const legacyPeriod = raw.period === "morning" || raw.period === "evening" ? raw.period : "";
+    return legacyPeriod === "morning" ? "06:00" : legacyPeriod === "evening" ? "18:00" : "12:00";
+  }
+
   function toReading(raw) {
     if (!raw || typeof raw !== "object") return null;
     const date = String(raw.date || "");
@@ -23,10 +34,7 @@
 
     // старый формат (сентябрь 2026): systolic/diastolic, period, dateTime
     const legacyPeriod = raw.period === "morning" || raw.period === "evening" ? raw.period : "";
-    const dtMatch = typeof raw.dateTime === "string" ? raw.dateTime.match(/T(\d{2}:\d{2})/) : null;
-    const rawTime = typeof raw.time === "string" ? raw.time : "";
-    const fallbackTime = legacyPeriod === "morning" ? "06:00" : legacyPeriod === "evening" ? "18:00" : "12:00";
-    const time = /^\d{2}:\d{2}$/.test(rawTime) ? rawTime : dtMatch ? dtMatch[1] : fallbackTime;
+    const time = rawTimeOf(raw);
 
     const sys = Math.round(Number(raw.sys ?? raw.systolic));
     const dia = Math.round(Number(raw.dia ?? raw.diastolic));
@@ -41,16 +49,58 @@
       dia,
       pulse: Number.isFinite(pulse) && pulse > 0 ? pulse : null,
       session: rawSession || sessionForTime(time),
-      arm: raw.arm === "right" ? "right" : "left",
       position: ["sitting", "standing", "lying"].includes(raw.position) ? raw.position : "sitting",
       note: typeof raw.note === "string" ? raw.note.slice(0, 120) : "",
     };
   }
 
+  // Старые записи хранились парами «левая/правая рука» на одно время:
+  // при первом запуске после обновления сворачиваем пару в среднее арифметическое.
+  function averageArmPairs(rawList) {
+    const pairs = new Map();
+    const out = [];
+
+    for (const raw of rawList) {
+      if (!raw || typeof raw !== "object") continue;
+      if (!raw.arm) {
+        out.push(raw);
+        continue;
+      }
+      const key = `${raw.date}|${rawTimeOf(raw)}`;
+      if (!pairs.has(key)) pairs.set(key, []);
+      pairs.get(key).push(raw);
+    }
+
+    for (const group of pairs.values()) {
+      const arms = group.map((r) => r.arm);
+      const hasBoth = arms.includes("left") && arms.includes("right");
+      if (group.length < 2 || !hasBoth) {
+        out.push(...group);
+        continue;
+      }
+      const avg = (getter) => {
+        const vals = group.map(getter).filter((v) => Number.isFinite(v));
+        return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+      };
+      const merged = { ...group[0] };
+      delete merged.arm;
+      const sys = avg((r) => Number(r.sys ?? r.systolic));
+      const dia = avg((r) => Number(r.dia ?? r.diastolic));
+      const pulse = avg((r) => (r.pulse == null ? NaN : Number(r.pulse)));
+      if (Number.isFinite(sys)) merged.sys = sys;
+      if (Number.isFinite(dia)) merged.dia = dia;
+      merged.pulse = pulse;
+      out.push(merged);
+    }
+
+    return out;
+  }
+
   function load() {
     try {
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      return Array.isArray(data) ? data.map(toReading).filter(Boolean) : [];
+      if (!Array.isArray(data)) return [];
+      return averageArmPairs(data).map(toReading).filter(Boolean);
     } catch {
       return [];
     }
@@ -238,7 +288,7 @@
   }
 
   function entryMeta(r) {
-    const bits = [r.session === "morning" ? "утро" : "вечер", r.arm === "left" ? "левая" : "правая"];
+    const bits = [r.session === "morning" ? "утро" : "вечер"];
     if (r.position === "standing") bits.push("стоя");
     if (r.position === "lying") bits.push("лёжа");
     return bits.join(" · ");
@@ -327,7 +377,6 @@
     form.date.value = r.date;
     form.time.value = r.time;
     form.querySelector(`input[name="session"][value="${r.session}"]`).checked = true;
-    form.arm.value = r.arm;
     form.position.value = r.position;
     form.note.value = r.note;
     $("#formTitle").textContent = "Изменить измерение";
@@ -366,7 +415,6 @@
       dia,
       pulse,
       session: form.querySelector('input[name="session"]:checked').value,
-      arm: form.arm.value,
       position: form.position.value,
       note: form.note.value.trim(),
     };
@@ -433,12 +481,11 @@
   }
 
   $("#exportCsv").addEventListener("click", () => {
-    const rows = [["Дата", "Время", "Верхнее", "Нижнее", "Пульс", "Когда", "Рука", "Положение", "Заметка"]];
+    const rows = [["Дата", "Время", "Верхнее", "Нижнее", "Пульс", "Когда", "Положение", "Заметка"]];
     for (const r of sortedReadings().reverse()) {
       rows.push([
         r.date, r.time, r.sys, r.dia, r.pulse ?? "",
         r.session === "morning" ? "утро" : "вечер",
-        r.arm === "left" ? "левая" : "правая",
         r.position === "sitting" ? "сидя" : r.position === "standing" ? "стоя" : "лёжа",
         r.note,
       ]);
@@ -528,21 +575,33 @@
 
   /* ---------- init ---------- */
 
-  async function seedFromLegacy() {
+  async function syncSeed() {
     try {
-      if (localStorage.getItem(STORAGE_KEY) !== null) return;
+      if (localStorage.getItem(SEED_VERSION_KEY) === SEED_VERSION) return;
       const res = await fetch("data/readings.json", { cache: "no-store" });
       if (!res.ok) return;
       const parsed = await res.json();
       const raw = Array.isArray(parsed) ? parsed : parsed && parsed.readings;
       const incoming = (Array.isArray(raw) ? raw : []).map(toReading).filter(Boolean);
-      if (!incoming.length || localStorage.getItem(STORAGE_KEY) !== null) return;
-      state.readings = incoming;
-      save();
-      ensureVisiblePeriod();
-      renderAll();
+      if (!incoming.length) return;
+      const key = (r) => `${r.date}|${r.time}|${r.sys}|${r.dia}`;
+      const known = new Set(state.readings.map(key));
+      let changed = false;
+      for (const r of incoming) {
+        if (!known.has(key(r))) {
+          state.readings.push(r);
+          known.add(key(r));
+          changed = true;
+        }
+      }
+      localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
+      if (changed) {
+        save();
+        ensureVisiblePeriod();
+        renderAll();
+      }
     } catch {
-      /* файл открыт с диска или нет сети — остаёмся с пустым дневником */
+      /* файл открыт с диска или нет сети — остаёмся с тем, что есть */
     }
   }
 
@@ -561,5 +620,5 @@
   setDefaults();
   ensureVisiblePeriod();
   renderAll();
-  seedFromLegacy();
+  syncSeed();
 })();
