@@ -13,7 +13,7 @@
   const state = {
     readings: [],
     editingId: null,
-    period: "7",
+    period: "0",
   };
 
   /* ---------- storage ---------- */
