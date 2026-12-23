@@ -1,1020 +1,180 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Дневник давления</title>
-<meta name="description" content="Личный трекер артериального давления и пульса. Записи сохраняются в репозиторий на GitHub.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<style>
-  :root {
-    --bg: #f5f8fa;
-    --surface: #ffffff;
-    --surface-2: #eef3f7;
-    --ink: #17232e;
-    --muted: #5f7387;
-    --border: #dbe4ec;
-    --accent: #2b6ea3;
-    --accent-ink: #ffffff;
-    --good-bg: #e5f6ea;
-    --good-ink: #1c7a3f;
-    --elevated-bg: #fdf1de;
-    --elevated-ink: #a15c07;
-    --stage1-bg: #fde7db;
-    --stage1-ink: #b34e13;
-    --stage2-bg: #fbe1e1;
-    --stage2-ink: #b91c1c;
-    --crisis-bg: #f2e3fb;
-    --crisis-ink: #7e22ce;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0e161e;
-      --surface: #16212b;
-      --surface-2: #1c2a36;
-      --ink: #e6eef5;
-      --muted: #8fa3b8;
-      --border: #2a3a49;
-      --accent: #6fb2e8;
-      --accent-ink: #0e161e;
-      --good-bg: #143824;
-      --good-ink: #5fd68c;
-      --elevated-bg: #3a2c11;
-      --elevated-ink: #f0b13d;
-      --stage1-bg: #3a2416;
-      --stage1-ink: #f0935a;
-      --stage2-bg: #3a1616;
-      --stage2-ink: #f28a8a;
-      --crisis-bg: #2e1a3d;
-      --crisis-ink: #d19af0;
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #0e161e;
-    --surface: #16212b;
-    --surface-2: #1c2a36;
-    --ink: #e6eef5;
-    --muted: #8fa3b8;
-    --border: #2a3a49;
-    --accent: #6fb2e8;
-    --accent-ink: #0e161e;
-    --good-bg: #143824;
-    --good-ink: #5fd68c;
-    --elevated-bg: #3a2c11;
-    --elevated-ink: #f0b13d;
-    --stage1-bg: #3a2416;
-    --stage1-ink: #f0935a;
-    --stage2-bg: #3a1616;
-    --stage2-ink: #f28a8a;
-    --crisis-bg: #2e1a3d;
-    --crisis-ink: #d19af0;
-    color-scheme: dark;
-  }
-
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html, body { margin: 0; }
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: "IBM Plex Sans", system-ui, sans-serif;
-    padding-inline: 16px;
-    padding-block: 28px 48px;
-  }
-  .page {
-    max-width: 720px;
-    margin-inline: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-  }
-  h1, h2 {
-    font-family: "Fraunces", Georgia, serif;
-    text-wrap: balance;
-    margin: 0;
-  }
-  .eyebrow {
-    margin: 0 0 6px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent);
-  }
-  h1 { font-size: 30px; font-weight: 600; }
-  .subtitle {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 15px;
-    max-width: 60ch;
-  }
-  section {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 20px;
-  }
-  section h2 {
-    font-size: 18px;
-    font-weight: 600;
-    margin-bottom: 14px;
-  }
-  a { color: var(--accent); }
-  code { font-family: "IBM Plex Mono", monospace; font-size: 12px; }
-
-  /* sync status */
-  .topbar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
-  .sync {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 10px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-  .sync.ok { background: var(--good-bg); color: var(--good-ink); }
-  .sync.busy { background: var(--elevated-bg); color: var(--elevated-ink); }
-  .sync.error { background: var(--stage2-bg); color: var(--stage2-ink); }
-
-  /* banners */
-  .banner {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px 16px;
-    font-size: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 14px;
-    align-items: center;
-    background: var(--elevated-bg);
-    color: var(--elevated-ink);
-  }
-  .banner.error { background: var(--stage2-bg); color: var(--stage2-ink); }
-  .banner p { margin: 0; flex: 1 1 260px; }
-
-  /* summary */
-  .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
-  .summary-numbers { display: flex; align-items: baseline; gap: 6px; font-family: "IBM Plex Mono", monospace; }
-  .summary-numbers .value { font-size: 42px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-  .summary-numbers .slash { font-size: 32px; color: var(--muted); }
-  .summary-meta { display: flex; flex-direction: column; gap: 6px; }
-  .summary-when { color: var(--muted); font-size: 13px; }
-  .pulse-chip { color: var(--muted); font-size: 13px; font-family: "IBM Plex Mono", monospace; }
-  .summary-empty { color: var(--muted); font-size: 14px; }
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    width: fit-content;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .badge.normal { background: var(--good-bg); color: var(--good-ink); }
-  .badge.elevated { background: var(--elevated-bg); color: var(--elevated-ink); }
-  .badge.stage1 { background: var(--stage1-bg); color: var(--stage1-ink); }
-  .badge.stage2 { background: var(--stage2-bg); color: var(--stage2-ink); }
-  .badge.crisis { background: var(--crisis-bg); color: var(--crisis-ink); }
-
-  /* form */
-  form { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: end; }
-  .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
-  .field input {
-    font: inherit;
-    font-family: "IBM Plex Mono", monospace;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 9px 10px;
-    color: var(--ink);
-    width: 100%;
-  }
-  .field.note input { font-family: "IBM Plex Sans", sans-serif; }
-  .field.sys input, .field.dia input, .field.pulse input { width: 84px; }
-  .field.date input { width: 150px; }
-  .field.time input { width: 110px; }
-  .field.note { flex: 1 1 160px; }
-  .field.token { flex: 1 1 260px; }
-  .field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  button[type="submit"] {
-    font: inherit;
-    font-weight: 600;
-    background: var(--accent);
-    color: var(--accent-ink);
-    border: none;
-    border-radius: 8px;
-    padding: 10px 18px;
-    cursor: pointer;
-    height: 38px;
-  }
-  button[type="submit"]:hover { filter: brightness(1.05); }
-  button[disabled] { opacity: 0.6; cursor: wait; }
-  .form-error { color: var(--stage2-ink); font-size: 13px; margin: 0; flex-basis: 100%; }
-  .form-ok { color: var(--good-ink); font-size: 13px; margin: 0; flex-basis: 100%; }
-  .segmented { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; height: 38px; }
-  .seg-btn {
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    background: var(--surface-2);
-    color: var(--muted);
-    border: none;
-    padding: 0 14px;
-    cursor: pointer;
-  }
-  .seg-btn + .seg-btn { border-left: 1px solid var(--border); }
-  .seg-btn.active { background: var(--accent); color: var(--accent-ink); }
-
-  /* history */
-  .history-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
-  .history-head h2 { margin-bottom: 0; }
-  .history-head-right { display: flex; align-items: center; gap: 12px; }
-  .history-head span { color: var(--muted); font-size: 13px; }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 9px 10px; white-space: nowrap; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1px solid var(--border); }
-  tbody tr { border-bottom: 1px solid var(--border); }
-  tbody tr:last-child { border-bottom: none; }
-  td.nums { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
-  td.note { color: var(--muted); font-weight: 400; white-space: normal; max-width: 22ch; }
-  .del-btn {
-    background: none;
-    border: none;
-    color: var(--muted);
-    cursor: pointer;
-    font-size: 16px;
-    line-height: 1;
-    padding: 4px 6px;
-    border-radius: 6px;
-  }
-  .del-btn:hover { background: var(--surface-2); color: var(--stage2-ink); }
-  #empty-state { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
-  .ghost-btn {
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    background: none;
-    border: 1px solid var(--border);
-    color: var(--accent);
-    border-radius: 8px;
-    padding: 6px 12px;
-    cursor: pointer;
-  }
-  .ghost-btn:hover { background: var(--surface-2); }
-
-  /* daily blocks */
-  .daily-blocks { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-  .day-block { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); }
-  .day-block-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
-  .day-title { font-weight: 600; font-family: "IBM Plex Mono", monospace; }
-  .day-avg { color: var(--muted); font-size: 12px; font-family: "IBM Plex Mono", monospace; margin-left: auto; }
-  .day-readings { display: flex; flex-direction: column; gap: 7px; }
-  .day-reading-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 13px; }
-  .day-reading-row .tag { color: var(--muted); min-width: 110px; }
-  .day-reading-row .nums { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
-  .day-reading-row .note { color: var(--muted); font-size: 12px; }
-
-  /* legend */
-  .legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .legend li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-  .legend .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-  .legend .swatch.normal { background: var(--good-ink); }
-  .legend .swatch.elevated { background: var(--elevated-ink); }
-  .legend .swatch.stage1 { background: var(--stage1-ink); }
-  .legend .swatch.stage2 { background: var(--stage2-ink); }
-  .legend .swatch.crisis { background: var(--crisis-ink); }
-  .legend .range { color: var(--muted); font-family: "IBM Plex Mono", monospace; margin-left: auto; }
-
-  /* data & github */
-  .data-section p, .gh-section p { color: var(--muted); font-size: 13px; margin: 0 0 14px; max-width: 60ch; }
-  .gh-section ol { color: var(--muted); font-size: 13px; margin: 0 0 14px; padding-left: 20px; max-width: 60ch; }
-  .gh-section li { margin-bottom: 4px; }
-  .data-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .data-status { font-size: 13px; color: var(--muted); }
-  .gh-connected { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; }
-  footer { text-align: center; color: var(--muted); font-size: 12px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Дневник давления</title>
+  <meta name="description" content="Личный дневник артериального давления и пульса: записи, история, график и отчёт для врача.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232F5D46'/%3E%3Cpath d='M12 34h10l5-12 8 22 6-14 4 4h7' fill='none' stroke='%23FAF7F2' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-
-<div class="page">
-  <header>
-    <div class="topbar">
-      <div>
-        <p class="eyebrow">Домашний мониторинг</p>
-        <h1>Дневник давления</h1>
-      </div>
-      <span class="sync" id="sync">Загрузка…</span>
-    </div>
-    <p class="subtitle">Записывайте систолическое и диастолическое давление и пульс. Каждое измерение сохраняется в репозиторий на GitHub и доступно с любого устройства.</p>
-  </header>
-
-  <div class="banner error" id="global-error" hidden><p id="global-error-text"></p></div>
-
-  <div class="banner" id="local-banner" hidden>
-    <p>В этом браузере остались записи из старой версии дневника: <strong id="local-count"></strong>. Перенести их в репозиторий?</p>
-    <button type="button" class="ghost-btn" id="local-import-btn">Перенести</button>
-    <button type="button" class="ghost-btn" id="local-discard-btn">Удалить</button>
+  <div id="crisis" class="crisis" role="alert" hidden>
+    <strong>Очень высокое давление.</strong>
+    <span>Если есть боль в груди, одышка, слабость или головокружение — вызывай скорую (103). Иначе измерь ещё раз через пару минут и покажись врачу.</span>
   </div>
 
-  <section class="summary" id="summary">
-    <p class="summary-empty">Пока нет ни одного измерения.</p>
-  </section>
-
-  <section class="add-card">
-    <h2>Новое измерение</h2>
-    <form id="add-form">
-      <div class="field sys">
-        <label for="f-sys">Систолическое</label>
-        <input id="f-sys" type="number" inputmode="numeric" placeholder="120" min="40" max="300" required>
-      </div>
-      <div class="field dia">
-        <label for="f-dia">Диастолическое</label>
-        <input id="f-dia" type="number" inputmode="numeric" placeholder="80" min="20" max="200" required>
-      </div>
-      <div class="field pulse">
-        <label for="f-pulse">Пульс</label>
-        <input id="f-pulse" type="number" inputmode="numeric" placeholder="70" min="20" max="250">
-      </div>
-      <div class="field date">
-        <label for="f-date">Дата</label>
-        <input id="f-date" type="date" required>
-      </div>
-      <div class="field period">
-        <label id="period-label">Период</label>
-        <div class="segmented" id="period-toggle" role="group" aria-labelledby="period-label">
-          <button type="button" class="seg-btn" data-value="morning">Утро</button>
-          <button type="button" class="seg-btn" data-value="evening">Вечер</button>
-        </div>
-      </div>
-      <div class="field arm">
-        <label id="arm-label">Рука</label>
-        <div class="segmented" id="arm-toggle" role="group" aria-labelledby="arm-label">
-          <button type="button" class="seg-btn" data-value="left">Левая</button>
-          <button type="button" class="seg-btn" data-value="right">Правая</button>
-        </div>
-      </div>
-      <div class="field time">
-        <label for="f-time">Время (необязательно)</label>
-        <input id="f-time" type="time">
-      </div>
-      <div class="field note">
-        <label for="f-note">Заметка</label>
-        <input id="f-note" type="text" placeholder="например, после тренировки" maxlength="80">
-      </div>
-      <button type="submit" id="add-btn">Добавить</button>
-      <p class="form-error" id="form-error" hidden></p>
-    </form>
-  </section>
-
-  <section class="history">
-    <div class="history-head">
-      <h2>История</h2>
-      <div class="history-head-right">
-        <span id="count"></span>
-        <button type="button" id="details-toggle" class="ghost-btn">Подробнее</button>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" fill="currentColor"/>
+        <path d="M12 34h10l5-12 8 22 6-14 4 4h7" fill="none" stroke="#FAF7F2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Дневник давления</h1>
+        <p>артериальное давление и пульс</p>
       </div>
     </div>
-    <div class="table-wrap">
-      <table id="table" hidden>
-        <thead>
-          <tr>
-            <th>Дата</th>
-            <th>Период</th>
-            <th>Рука</th>
-            <th>Время</th>
-            <th>Сист.</th>
-            <th>Диаст.</th>
-            <th>Пульс</th>
-            <th>Категория</th>
-            <th>Заметка</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-    <div class="daily-blocks" id="daily-blocks" hidden></div>
-    <p id="empty-state">Записей пока нет — добавьте первое измерение выше.</p>
-  </section>
+    <button id="printBtn" class="btn btn-ghost" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7V3h10v4M5 13H3.5A1.5 1.5 0 0 1 2 11.5v-3A1.5 1.5 0 0 1 3.5 7h13A1.5 1.5 0 0 1 18 8.5v3a1.5 1.5 0 0 1-1.5 1.5H15M5 11h10v6H5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      Печать для врача
+    </button>
+  </header>
 
-  <section class="legend">
-    <h2>Категории давления</h2>
-    <ul>
-      <li><span class="swatch normal"></span>Норма<span class="range">&lt;120 / &lt;80</span></li>
-      <li><span class="swatch elevated"></span>Повышенное<span class="range">120–129 / &lt;80</span></li>
-      <li><span class="swatch stage1"></span>Гипертония, 1 стадия<span class="range">130–139 / 80–89</span></li>
-      <li><span class="swatch stage2"></span>Гипертония, 2 стадия<span class="range">≥140 / ≥90</span></li>
-      <li><span class="swatch crisis"></span>Гипертонический криз<span class="range">&gt;180 / &gt;120</span></li>
-    </ul>
-  </section>
+  <main class="layout">
+    <section class="col col-left">
 
-  <section class="gh-section" id="github">
-    <h2>Хранение</h2>
-    <p>Записи лежат в файле <code id="gh-path"></code> в репозитории <code id="gh-repo"></code>. Чтобы сайт мог их сохранять, нужен токен GitHub. Он хранится только в этом браузере и никуда, кроме api.github.com, не отправляется.</p>
+      <article class="card hero">
+        <p class="hero-label">Последнее измерение</p>
+        <p class="hero-value" aria-live="polite">
+          <span id="lastSys">–</span><span class="hero-slash">/</span><span id="lastDia">–</span>
+        </p>
+        <p class="hero-line">
+          <span id="lastStatus" class="status status-none">пока нет записей</span>
+          <span id="lastPulse" class="hero-pulse"></span>
+        </p>
+        <p id="lastWhen" class="hero-when"></p>
+      </article>
 
-    <div class="gh-connected" id="gh-connected" hidden>
-      <span>GitHub подключён<span id="gh-user"></span>.</span>
-      <button type="button" class="ghost-btn" id="gh-disconnect">Отключить</button>
-    </div>
+      <form id="entryForm" class="card entry" novalidate>
+        <h2 id="formTitle" class="card-title">Добавить измерение</h2>
 
-    <div id="gh-setup">
-      <ol>
-        <li>Откройте <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
-        <li>Repository access: <strong>Only select repositories</strong> → выберите этот репозиторий.</li>
-        <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong>. Больше ничего не нужно.</li>
-        <li>Выберите срок действия подольше, создайте токен и вставьте его сюда.</li>
-      </ol>
-      <form id="token-form">
-        <div class="field token">
-          <label for="f-token">Токен</label>
-          <input id="f-token" type="password" autocomplete="off" placeholder="github_pat_…" required>
+        <div class="field-row fields-main">
+          <label class="field field-num">
+            <span>Верхнее (САД)</span>
+            <input name="sys" inputmode="numeric" autocomplete="off" required>
+          </label>
+          <label class="field field-num">
+            <span>Нижнее (ДАД)</span>
+            <input name="dia" inputmode="numeric" autocomplete="off" required>
+          </label>
+          <label class="field field-num">
+            <span>Пульс</span>
+            <input name="pulse" inputmode="numeric" autocomplete="off">
+          </label>
         </div>
-        <button type="submit" id="token-btn">Подключить</button>
-        <p class="form-error" id="token-error" hidden></p>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Дата</span>
+            <input type="date" name="date" required>
+          </label>
+          <label class="field">
+            <span>Время</span>
+            <input type="time" name="time" required>
+          </label>
+          <div class="field seg" role="group" aria-label="Когда">
+            <span class="field-label">Когда</span>
+            <div class="seg-controls">
+              <label><input type="radio" name="session" value="morning" checked><span>Утро</span></label>
+              <label><input type="radio" name="session" value="evening"><span>Вечер</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Рука</span>
+            <select name="arm">
+              <option value="left">Левая</option>
+              <option value="right">Правая</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Положение</span>
+            <select name="position">
+              <option value="sitting">Сидя</option>
+              <option value="standing">Стоя</option>
+              <option value="lying">Лёжа</option>
+            </select>
+          </label>
+          <label class="field field-grow">
+            <span>Самочувствие или заметка</span>
+            <input name="note" maxlength="120" placeholder="например, болит голова">
+          </label>
+        </div>
+
+        <p id="formError" class="form-error" hidden></p>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+          <button type="button" id="cancelEdit" class="btn btn-ghost" hidden>Отмена</button>
+        </div>
       </form>
-    </div>
-  </section>
 
-  <section class="data-section">
-    <h2>Данные</h2>
-    <p>Экспорт даёт резервную копию истории в файле. Импорт добавляет записи из такого файла в дневник.</p>
-    <div class="data-actions">
-      <button type="button" class="ghost-btn" id="export-btn">Экспортировать в файл</button>
-      <button type="button" class="ghost-btn" id="import-btn">Импортировать из файла</button>
-      <input type="file" id="import-file" accept="application/json" hidden>
-      <span class="data-status" id="data-status"></span>
-    </div>
-  </section>
+      <details class="card howto">
+        <summary>Как правильно мерить давление</summary>
+        <ol>
+          <li>За 30 минут не курить, не пить кофе и энергетики, не бегать.</li>
+          <li>Посидеть спокойно 5 минут. В туалет сходить заранее.</li>
+          <li>Сидя: спина с опорой, ноги на полу, рука на столе на уровне сердца.</li>
+          <li>Манжета на голой руке, на 2 см выше локтя.</li>
+          <li>Во время измерения не разговаривать.</li>
+          <li>Сделать 2 измерения с паузой в минуту, в дневник записать последнее.</li>
+          <li>Мерить утром и вечером в одно и то же время, 7 дней подряд.</li>
+        </ol>
+      </details>
+    </section>
 
-  <footer>Дневник давления · <a id="gh-link" href="#" target="_blank" rel="noopener">файл с записями на GitHub</a></footer>
-</div>
+    <section class="col col-right">
 
-<script src="config.js"></script>
-<script>
-(function () {
-  var LEGACY_KEY = 'bp-diary-readings-v1';
-  var TOKEN_KEY = 'bp-diary-github-token';
-  var API = 'https://api.github.com';
+      <article class="card chart-card">
+        <div class="card-head">
+          <h2 class="card-title">Давление за период</h2>
+          <label class="period">
+            <span class="visually-hidden">Период</span>
+            <select id="period">
+              <option value="7">7 дней</option>
+              <option value="30">30 дней</option>
+              <option value="0">Всё время</option>
+            </select>
+          </label>
+        </div>
 
-  // ---------- где лежат данные ----------
-  var cfg = window.BP_CONFIG || {};
-  var repo = detectRepo();
-  function detectRepo() {
-    var r = { owner: cfg.owner || '', repo: cfg.repo || '', branch: cfg.branch || 'main', path: cfg.path || 'data/readings.json' };
-    // Сайт на GitHub Pages: логин.github.io/репозиторий/
-    var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname);
-    if (m) {
-      var seg = location.pathname.split('/').filter(Boolean)[0];
-      r.owner = m[1];
-      if (seg && !/\.html?$/i.test(seg)) r.repo = seg;
-      else if (!r.repo) r.repo = m[1] + '.github.io';
-    }
-    return r;
-  }
+        <dl class="stats">
+          <div><dt>Среднее верхнее</dt><dd id="avgSys">–</dd></div>
+          <div><dt>Среднее нижнее</dt><dd id="avgDia">–</dd></div>
+          <div><dt>Средний пульс</dt><dd id="avgPulse">–</dd></div>
+          <div><dt>Измерений</dt><dd id="statCount">0</dd></div>
+        </dl>
 
-  // ---------- элементы ----------
-  function $(id) { return document.getElementById(id); }
-  var syncEl = $('sync');
-  var globalError = $('global-error'), globalErrorText = $('global-error-text');
-  var localBanner = $('local-banner'), localCount = $('local-count'), localImportBtn = $('local-import-btn'), localDiscardBtn = $('local-discard-btn');
-  var form = $('add-form'), addBtn = $('add-btn'), formError = $('form-error');
-  var summaryEl = $('summary'), tbody = $('tbody'), table = $('table'), emptyState = $('empty-state'), countEl = $('count');
-  var detailsToggle = $('details-toggle'), dailyBlocksEl = $('daily-blocks');
-  var exportBtn = $('export-btn'), importBtn = $('import-btn'), importFile = $('import-file'), dataStatus = $('data-status');
-  var fSys = $('f-sys'), fDia = $('f-dia'), fPulse = $('f-pulse'), fDate = $('f-date'), fTime = $('f-time'), fNote = $('f-note');
-  var ghConnected = $('gh-connected'), ghSetup = $('gh-setup'), ghUser = $('gh-user'), ghDisconnect = $('gh-disconnect');
-  var tokenForm = $('token-form'), fToken = $('f-token'), tokenBtn = $('token-btn'), tokenError = $('token-error');
+        <div class="chart-wrap">
+          <svg id="chart" viewBox="0 0 640 220" role="img" aria-label="График верхнего и нижнего давления"></svg>
+          <p id="chartEmpty" class="chart-empty">Добавь первое измерение — здесь появится график.</p>
+        </div>
+        <p class="legend"><span class="legend-sys">верхнее</span><span class="legend-dia">нижнее</span></p>
+      </article>
 
-  $('gh-path').textContent = repo.path;
-  $('gh-repo').textContent = repo.owner + '/' + repo.repo;
-  $('gh-link').href = 'https://github.com/' + repo.owner + '/' + repo.repo + '/blob/' + repo.branch + '/' + repo.path;
+      <article class="card history-card">
+        <div class="card-head">
+          <h2 class="card-title">История</h2>
+          <div class="history-actions">
+            <button id="exportCsv" class="btn btn-small" type="button">CSV</button>
+            <button id="exportJson" class="btn btn-small" type="button">JSON</button>
+            <button id="importJson" class="btn btn-small" type="button">Импорт</button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div id="history" class="history"></div>
+        <p id="emptyHistory" class="empty">Пока пусто. Запиши первое измерение в форме слева.</p>
+      </article>
+    </section>
+  </main>
 
-  // ---------- состояние ----------
-  var state = { readings: [], sha: null, token: getToken(), loaded: false };
+  <section id="printReport" class="print-report" aria-hidden="true"></section>
 
-  function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
-  function setToken(t) { try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) {} state.token = t || ''; }
+  <p class="footnote">Данные хранятся только в этом браузере. Перед очисткой браузера сделай экспорт JSON.</p>
 
-  function setSync(kind, text) { syncEl.className = 'sync ' + kind; syncEl.textContent = text; }
-  function showGlobalError(text) { globalErrorText.textContent = text || ''; globalError.hidden = !text; }
-  function showMsg(el, text) { el.textContent = text; el.hidden = !text; }
-
-  // ---------- GitHub API ----------
-  function ghHeaders() {
-    var h = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-    if (state.token) h['Authorization'] = 'Bearer ' + state.token;
-    return h;
-  }
-  function contentsUrl() {
-    return API + '/repos/' + encodeURIComponent(repo.owner) + '/' + encodeURIComponent(repo.repo) + '/contents/' +
-      repo.path.split('/').map(encodeURIComponent).join('/');
-  }
-  function utf8ToBase64(str) {
-    var bytes = new TextEncoder().encode(str), bin = '';
-    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
-  }
-  function base64ToUtf8(b64) {
-    var bin = atob(b64.replace(/\s/g, '')), bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  }
-  function describeHttpError(status, body) {
-    var msg = body && body.message ? body.message : '';
-    if (status === 401) return 'GitHub не принял токен. Проверьте, что он скопирован целиком и не истёк.';
-    if (status === 403 && /rate limit/i.test(msg)) return 'GitHub ограничил число запросов. Подключите токен или подождите час.';
-    if (status === 403) return 'Токен не даёт права на запись в этот репозиторий. Нужно разрешение Contents: Read and write.';
-    if (status === 404) return 'Репозиторий ' + repo.owner + '/' + repo.repo + ' не найден или токен не имеет к нему доступа.';
-    if (status === 409 || status === 422) return 'Файл изменился на GitHub, пока вы работали. Обновите страницу и повторите.';
-    return 'GitHub ответил ошибкой ' + status + (msg ? ': ' + msg : '') + '.';
-  }
-  function ghFetch(url, opts) {
-    return fetch(url, opts).then(function (res) {
-      return res.text().then(function (text) {
-        var body = null;
-        try { body = text ? JSON.parse(text) : null; } catch (e) {}
-        return { status: res.status, ok: res.ok, body: body };
-      });
-    }, function () {
-      throw new Error('Нет связи с GitHub. Проверьте интернет.');
-    });
-  }
-
-  // Читаем файл с записями. Возвращает { list, sha }.
-  function fetchRemote() {
-    return ghFetch(contentsUrl() + '?ref=' + encodeURIComponent(repo.branch) + '&t=' + Date.now(), { headers: ghHeaders(), cache: 'no-store' })
-      .then(function (r) {
-        if (r.status === 404) return { list: [], sha: null };
-        if (!r.ok) throw new Error(describeHttpError(r.status, r.body));
-        var list = [];
-        try { list = JSON.parse(base64ToUtf8(r.body.content || '')); } catch (e) { list = []; }
-        return { list: Array.isArray(list) ? list : [], sha: r.body.sha };
-      });
-  }
-
-  // Записываем файл. При конфликте перечитываем и применяем изменение заново.
-  function commit(mutate, message, attempt) {
-    attempt = attempt || 0;
-    var next = mutate(state.readings.slice());
-    var payload = {
-      message: message,
-      content: utf8ToBase64(JSON.stringify(next, null, 2) + '\n'),
-      branch: repo.branch
-    };
-    if (state.sha) payload.sha = state.sha;
-    return ghFetch(contentsUrl(), { method: 'PUT', headers: ghHeaders(), body: JSON.stringify(payload) })
-      .then(function (r) {
-        if ((r.status === 409 || r.status === 422) && attempt < 2) {
-          return fetchRemote().then(function (remote) {
-            state.readings = sortReadings(remote.list);
-            state.sha = remote.sha;
-            return commit(mutate, message, attempt + 1);
-          });
-        }
-        if (!r.ok) throw new Error(describeHttpError(r.status, r.body));
-        state.readings = sortReadings(next);
-        state.sha = r.body.content.sha;
-        return r.body.commit && r.body.commit.sha;
-      });
-  }
-
-  // Изменения идут по очереди, чтобы два коммита не столкнулись.
-  var queue = Promise.resolve();
-  function enqueue(mutate, message) {
-    if (!state.token) {
-      return Promise.reject(new Error('Сначала подключите GitHub в разделе «Хранение».'));
-    }
-    var run = queue.then(function () {
-      setSync('busy', 'Сохранение…');
-      return commit(mutate, message);
-    }).then(function (sha) {
-      setSync('ok', 'Сохранено' + (sha ? ' · ' + sha.slice(0, 7) : ''));
-      render();
-    }, function (err) {
-      setSync('error', 'Не сохранено');
-      throw err;
-    });
-    queue = run.catch(function () {});
-    return run;
-  }
-
-  // ---------- переключатели ----------
-  detailsToggle.addEventListener('click', function () {
-    var willShow = dailyBlocksEl.hidden;
-    dailyBlocksEl.hidden = !willShow;
-    detailsToggle.textContent = willShow ? 'Скрыть подробности' : 'Подробнее';
-  });
-
-  function makeToggle(container) {
-    var selected = null;
-    function update() {
-      Array.prototype.forEach.call(container.querySelectorAll('.seg-btn'), function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-value') === selected);
-      });
-    }
-    container.addEventListener('click', function (e) {
-      var btn = e.target.closest('.seg-btn');
-      if (!btn) return;
-      selected = selected === btn.getAttribute('data-value') ? null : btn.getAttribute('data-value');
-      update();
-    });
-    return { get: function () { return selected; }, set: function (v) { selected = v; update(); } };
-  }
-  var periodToggle = makeToggle($('period-toggle'));
-  var armToggle = makeToggle($('arm-toggle'));
-
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  var now = new Date();
-  fDate.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-  fTime.value = pad(now.getHours()) + ':' + pad(now.getMinutes());
-  periodToggle.set(now.getHours() < 15 ? 'morning' : 'evening');
-
-  // ---------- форматирование ----------
-  function periodLabel(period) { return period === 'morning' ? 'Утро' : period === 'evening' ? 'Вечер' : '—'; }
-  function armLabel(arm) { return arm === 'left' ? 'Левая' : arm === 'right' ? 'Правая' : '—'; }
-
-  function categorize(sys, dia) {
-    if (sys > 180 || dia > 120) return { key: 'crisis', label: 'Криз' };
-    if (sys >= 140 || dia >= 90) return { key: 'stage2', label: 'Гипертония, 2 ст.' };
-    if (sys >= 130 || dia >= 80) return { key: 'stage1', label: 'Гипертония, 1 ст.' };
-    if (sys >= 120) return { key: 'elevated', label: 'Повышенное' };
-    return { key: 'normal', label: 'Норма' };
-  }
-
-  function formatDate(dateStr) {
-    var parts = (dateStr || '').split('-');
-    if (parts.length !== 3) return dateStr || '';
-    return parts[2] + '.' + parts[1] + '.' + parts[0];
-  }
-
-  var WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-  var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  var SEVERITY = { normal: 0, elevated: 1, stage1: 2, stage2: 3, crisis: 4 };
-
-  function formatDayHeader(dateStr) {
-    var parts = (dateStr || '').split('-');
-    if (parts.length !== 3) return dateStr || '';
-    var d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
-    return (+parts[2]) + ' ' + MONTHS[+parts[1] - 1] + ', ' + WEEKDAYS[d.getDay()];
-  }
-
-  function buildDayGroups(readings) {
-    var map = {}, dates = [];
-    readings.forEach(function (r) {
-      if (!map[r.date]) { map[r.date] = []; dates.push(r.date); }
-      map[r.date].push(r);
-    });
-    return dates.map(function (date) {
-      var list = map[date];
-      var sumSys = 0, sumDia = 0, worst = { key: 'normal', label: 'Норма' };
-      list.forEach(function (r) {
-        sumSys += r.systolic;
-        sumDia += r.diastolic;
-        var c = categorize(r.systolic, r.diastolic);
-        if (SEVERITY[c.key] > SEVERITY[worst.key]) worst = c;
-      });
-      return { date: date, readings: list, avgSys: Math.round(sumSys / list.length), avgDia: Math.round(sumDia / list.length), worst: worst };
-    });
-  }
-
-  function escapeHtml(s) {
-    var div = document.createElement('div');
-    div.textContent = s == null ? '' : String(s);
-    return div.innerHTML;
-  }
-
-  function renderDayBlocks(readings) {
-    var groups = buildDayGroups(readings);
-    dailyBlocksEl.innerHTML = groups.map(function (g) {
-      var rows = g.readings.map(function (r) {
-        var c = categorize(r.systolic, r.diastolic);
-        var tagBits = [periodLabel(r.period)];
-        if (r.arm) tagBits.push(armLabel(r.arm));
-        if (r.time) tagBits.push(r.time);
-        return '<div class="day-reading-row">' +
-          '<span class="tag">' + tagBits.join(' · ') + '</span>' +
-          '<span class="nums">' + r.systolic + '/' + r.diastolic + '</span>' +
-          (r.pulse ? '<span class="nums pulse-chip">пульс ' + r.pulse + '</span>' : '') +
-          '<span class="badge ' + c.key + '">' + c.label + '</span>' +
-          (r.note ? '<span class="note">' + escapeHtml(r.note) + '</span>' : '') +
-          '</div>';
-      }).join('');
-      return '<div class="day-block">' +
-        '<div class="day-block-head">' +
-          '<span class="day-title">' + formatDayHeader(g.date) + '</span>' +
-          '<span class="badge ' + g.worst.key + '">' + g.worst.label + '</span>' +
-          '<span class="day-avg">среднее ' + g.avgSys + '/' + g.avgDia + '</span>' +
-        '</div>' +
-        '<div class="day-readings">' + rows + '</div>' +
-      '</div>';
-    }).join('');
-  }
-
-  function render() {
-    var readings = state.readings;
-    refreshLocalBanner();
-    ghConnected.hidden = !state.token;
-    ghSetup.hidden = !!state.token;
-
-    if (!readings.length) {
-      summaryEl.innerHTML = '<p class="summary-empty">Пока нет ни одного измерения.</p>';
-      table.hidden = true;
-      emptyState.hidden = false;
-      countEl.textContent = '';
-      detailsToggle.hidden = true;
-      dailyBlocksEl.hidden = true;
-      return;
-    }
-
-    emptyState.hidden = true;
-    table.hidden = false;
-    detailsToggle.hidden = false;
-    renderDayBlocks(readings);
-    countEl.textContent = readings.length + (readings.length === 1 ? ' запись' : ' записей');
-
-    var latest = readings[0];
-    var cat = categorize(latest.systolic, latest.diastolic);
-    var whenBits = [formatDate(latest.date), periodLabel(latest.period)];
-    if (latest.time) whenBits.push(latest.time);
-    if (latest.arm) whenBits.push(armLabel(latest.arm) + ' рука');
-    summaryEl.innerHTML =
-      '<div class="summary-numbers">' +
-        '<span class="value">' + latest.systolic + '</span>' +
-        '<span class="slash">/</span>' +
-        '<span class="value">' + latest.diastolic + '</span>' +
-      '</div>' +
-      '<div class="summary-meta">' +
-        '<span class="badge ' + cat.key + '">' + cat.label + '</span>' +
-        '<span class="summary-when">' + whenBits.join(' · ') +
-          (latest.pulse ? ' · <span class="pulse-chip">пульс ' + latest.pulse + '</span>' : '') +
-        '</span>' +
-      '</div>';
-
-    tbody.innerHTML = readings.map(function (r) {
-      var c = categorize(r.systolic, r.diastolic);
-      return '<tr>' +
-        '<td>' + formatDate(r.date) + '</td>' +
-        '<td>' + periodLabel(r.period) + '</td>' +
-        '<td>' + armLabel(r.arm) + '</td>' +
-        '<td class="nums">' + (r.time || '—') + '</td>' +
-        '<td class="nums">' + r.systolic + '</td>' +
-        '<td class="nums">' + r.diastolic + '</td>' +
-        '<td class="nums">' + (r.pulse || '—') + '</td>' +
-        '<td><span class="badge ' + c.key + '">' + c.label + '</span></td>' +
-        '<td class="note">' + (r.note ? escapeHtml(r.note) : '') + '</td>' +
-        '<td><button class="del-btn" data-id="' + escapeHtml(r.id) + '" title="Удалить">×</button></td>' +
-        '</tr>';
-    }).join('');
-  }
-
-  function sortReadings(list) {
-    return list.slice().sort(function (a, b) { return (b.dateTime || '').localeCompare(a.dateTime || ''); });
-  }
-  function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-
-  // ---------- старые записи из localStorage ----------
-  function loadLegacy() {
-    var raw;
-    try { raw = localStorage.getItem(LEGACY_KEY); } catch (e) { return []; }
-    if (!raw) return [];
-    try { var list = JSON.parse(raw); return Array.isArray(list) ? list : []; } catch (e) { return []; }
-  }
-  function clearLegacy() { try { localStorage.removeItem(LEGACY_KEY); } catch (e) {} }
-  function refreshLocalBanner() {
-    var legacy = loadLegacy();
-    localBanner.hidden = !legacy.length || !state.loaded;
-    localCount.textContent = legacy.length;
-  }
-
-  function normalizeImported(list, known) {
-    var out = [];
-    list.forEach(function (r) {
-      if (!r || typeof r.systolic !== 'number' || typeof r.diastolic !== 'number' || !r.date) return;
-      if (r.systolic < 40 || r.systolic > 300 || r.diastolic < 20 || r.diastolic > 200) return;
-      var date = String(r.date).slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-      var time = typeof r.time === 'string' && /^\d{2}:\d{2}$/.test(r.time) ? r.time : null;
-      var id = r.id && !known[r.id] ? String(r.id) : makeId();
-      known[id] = true;
-      out.push({
-        id: id,
-        systolic: r.systolic,
-        diastolic: r.diastolic,
-        pulse: typeof r.pulse === 'number' && r.pulse >= 20 && r.pulse <= 250 ? r.pulse : null,
-        date: date,
-        time: time,
-        period: r.period === 'morning' || r.period === 'evening' ? r.period : null,
-        arm: r.arm === 'left' || r.arm === 'right' ? r.arm : null,
-        dateTime: typeof r.dateTime === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(r.dateTime) ? r.dateTime.slice(0, 16) : date + 'T' + (time || '12:00'),
-        note: String(r.note || '').slice(0, 80)
-      });
-    });
-    return out;
-  }
-
-  function appendMany(incoming, message) {
-    var added = 0;
-    return enqueue(function (list) {
-      var known = {};
-      list.forEach(function (r) { known[r.id] = true; });
-      var clean = normalizeImported(incoming, known);
-      added = clean.length;
-      return list.concat(clean);
-    }, message).then(function () { return added; });
-  }
-
-  localImportBtn.addEventListener('click', function () {
-    var legacy = loadLegacy();
-    localImportBtn.disabled = true;
-    appendMany(legacy, 'Перенос ' + legacy.length + ' записей из браузера')
-      .then(function (added) {
-        clearLegacy();
-        dataStatus.textContent = 'Перенесено записей: ' + added + '.';
-        render();
-      })
-      .catch(function (err) { showGlobalError('Не удалось перенести записи. ' + err.message); })
-      .then(function () { localImportBtn.disabled = false; });
-  });
-  localDiscardBtn.addEventListener('click', function () {
-    if (!confirm('Удалить старые записи из этого браузера без переноса?')) return;
-    clearLegacy();
-    refreshLocalBanner();
-  });
-
-  // ---------- добавление и удаление ----------
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    showMsg(formError, '');
-    showGlobalError('');
-
-    var sys = parseInt(fSys.value, 10);
-    var dia = parseInt(fDia.value, 10);
-    var pulse = fPulse.value ? parseInt(fPulse.value, 10) : null;
-    var note = fNote.value.trim();
-
-    if (!sys || !dia || sys < 40 || sys > 300 || dia < 20 || dia > 200) {
-      showMsg(formError, 'Проверьте значения давления.');
-      return;
-    }
-    if (pulse != null && (pulse < 20 || pulse > 250)) {
-      showMsg(formError, 'Проверьте значение пульса.');
-      return;
-    }
-    if (!fDate.value) { showMsg(formError, 'Укажите дату.'); return; }
-
-    var time = fTime.value || null;
-    var period = periodToggle.get();
-    var arm = armToggle.get();
-    var sortTime = time || (period === 'morning' ? '06:00' : period === 'evening' ? '18:00' : '12:00');
-    var reading = {
-      id: makeId(), systolic: sys, diastolic: dia, pulse: pulse, date: fDate.value, time: time,
-      period: period, arm: arm, dateTime: fDate.value + 'T' + sortTime, note: note
-    };
-
-    addBtn.disabled = true;
-    enqueue(function (list) { list.push(reading); return list; },
-            'Измерение ' + formatDate(reading.date) + ' ' + sys + '/' + dia + (pulse ? ' пульс ' + pulse : ''))
-      .then(function () {
-        fSys.value = ''; fDia.value = ''; fPulse.value = ''; fNote.value = '';
-        fSys.focus();
-      })
-      .catch(function (err) { showMsg(formError, 'Не удалось сохранить. ' + err.message); })
-      .then(function () { addBtn.disabled = false; });
-  });
-
-  tbody.addEventListener('click', function (e) {
-    var btn = e.target.closest('.del-btn');
-    if (!btn) return;
-    var id = btn.getAttribute('data-id');
-    var r = state.readings.filter(function (x) { return x.id === id; })[0];
-    btn.disabled = true;
-    showGlobalError('');
-    enqueue(function (list) { return list.filter(function (x) { return x.id !== id; }); },
-            'Удалено измерение' + (r ? ' ' + formatDate(r.date) + ' ' + r.systolic + '/' + r.diastolic : ''))
-      .catch(function (err) { btn.disabled = false; showGlobalError('Не удалось удалить запись. ' + err.message); });
-  });
-
-  // ---------- экспорт / импорт ----------
-  exportBtn.addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify(state.readings, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    var stamp = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-    a.href = url;
-    a.download = 'давление-' + stamp + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  });
-
-  importBtn.addEventListener('click', function () { importFile.click(); });
-
-  importFile.addEventListener('change', function () {
-    var file = importFile.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      var incoming;
-      try { incoming = JSON.parse(reader.result); } catch (e) { incoming = null; }
-      importFile.value = '';
-      if (!Array.isArray(incoming)) {
-        dataStatus.textContent = 'Файл не похож на экспорт этого дневника.';
-        return;
-      }
-      importBtn.disabled = true;
-      appendMany(incoming, 'Импорт записей из файла ' + file.name)
-        .then(function (added) { dataStatus.textContent = 'Импортировано записей: ' + added + '.'; })
-        .catch(function (err) { dataStatus.textContent = 'Не удалось импортировать. ' + err.message; })
-        .then(function () { importBtn.disabled = false; });
-    };
-    reader.readAsText(file);
-  });
-
-  // ---------- токен GitHub ----------
-  tokenForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    showMsg(tokenError, '');
-    var token = fToken.value.trim();
-    if (!token) return;
-    tokenBtn.disabled = true;
-    // Проверяем токен: кто это и есть ли доступ к репозиторию на запись.
-    var probe = { headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token } };
-    ghFetch(API + '/user', probe)
-      .then(function (r) {
-        if (r.status === 401) throw new Error('GitHub не принял токен. Проверьте, что он скопирован целиком.');
-        var login = r.ok && r.body && r.body.login ? r.body.login : '';
-        return ghFetch(API + '/repos/' + encodeURIComponent(repo.owner) + '/' + encodeURIComponent(repo.repo), probe)
-          .then(function (rr) {
-            if (rr.status === 404) throw new Error('Токен не имеет доступа к репозиторию ' + repo.owner + '/' + repo.repo + '. Выберите его в Repository access.');
-            if (!rr.ok) throw new Error(describeHttpError(rr.status, rr.body));
-            var perms = rr.body.permissions || {};
-            if (perms.push === false) throw new Error('Токен даёт только чтение. Нужно разрешение Contents: Read and write.');
-            return login;
-          });
-      })
-      .then(function (login) {
-        setToken(token);
-        fToken.value = '';
-        ghUser.textContent = login ? ' как @' + login : '';
-        return reload();
-      })
-      .catch(function (err) { showMsg(tokenError, err.message); })
-      .then(function () { tokenBtn.disabled = false; });
-  });
-
-  ghDisconnect.addEventListener('click', function () {
-    setToken('');
-    ghUser.textContent = '';
-    render();
-    setSync('busy', 'Только чтение');
-  });
-
-  // ---------- загрузка ----------
-  function fetchLogin() {
-    if (!state.token) return;
-    ghFetch(API + '/user', { headers: ghHeaders() })
-      .then(function (r) { if (r.ok && r.body && r.body.login) ghUser.textContent = ' как @' + r.body.login; })
-      .catch(function () {});
-  }
-  function reload() {
-    setSync('busy', 'Загрузка…');
-    showGlobalError('');
-    if (!ghUser.textContent) fetchLogin();
-    return fetchRemote()
-      .then(function (remote) {
-        state.readings = sortReadings(remote.list);
-        state.sha = remote.sha;
-        state.loaded = true;
-        setSync(state.token ? 'ok' : 'busy', state.token ? 'Синхронизировано' : 'Только чтение');
-        render();
-      })
-      .catch(function (err) {
-        state.loaded = true;
-        setSync('error', 'Нет связи');
-        showGlobalError('Не удалось загрузить записи с GitHub. ' + err.message);
-        render();
-      });
-  }
-
-  if (!repo.owner || !repo.repo) {
-    setSync('error', 'Не настроено');
-    showGlobalError('Не указан репозиторий: заполните owner и repo в config.js.');
-    render();
-  } else {
-    reload();
-  }
-})();
-</script>
+  <script src="app.js"></script>
 </body>
 </html>
